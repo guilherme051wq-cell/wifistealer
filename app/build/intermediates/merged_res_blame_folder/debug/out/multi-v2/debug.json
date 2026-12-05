@@ -1,0 +1,38 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.bench.wifistealer.app-merged_res-5:/values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "/data/data/com.termux/files/home/wifistealer2/wifistealer/app/src/main/res/values/styles.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "6",
+                        "endColumns": "12",
+                        "endOffsets": "317"
+                    },
+                    "to": {
+                        "startLines": "3",
+                        "startColumns": "4",
+                        "startOffsets": "105",
+                        "endLines": "7",
+                        "endColumns": "12",
+                        "endOffsets": "367"
+                    }
+                },
+                {
+                    "source": "/data/data/com.termux/files/home/wifistealer2/wifistealer/app/src/main/res/values/strings.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "49",
+                        "endOffsets": "100"
+                    }
+                }
+            ]
+        }
+    ]
+}

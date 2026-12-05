@@ -1,0 +1,8 @@
+com.bench.wifistealer.app-pngs-0 /data/data/com.termux/files/home/wifistealer2/wifistealer/app/build/generated/res/pngs/debug
+com.bench.wifistealer.app-resValues-1 /data/data/com.termux/files/home/wifistealer2/wifistealer/app/build/generated/res/resValues/debug
+com.bench.wifistealer.app-rs-2 /data/data/com.termux/files/home/wifistealer2/wifistealer/app/build/generated/res/rs/debug
+com.bench.wifistealer.app-mergeDebugResources-3 /data/data/com.termux/files/home/wifistealer2/wifistealer/app/build/intermediates/incremental/debug/mergeDebugResources/merged.dir
+com.bench.wifistealer.app-mergeDebugResources-4 /data/data/com.termux/files/home/wifistealer2/wifistealer/app/build/intermediates/incremental/debug/mergeDebugResources/stripped.dir
+com.bench.wifistealer.app-merged_res-5 /data/data/com.termux/files/home/wifistealer2/wifistealer/app/build/intermediates/merged_res/debug
+com.bench.wifistealer.app-debug-6 /data/data/com.termux/files/home/wifistealer2/wifistealer/app/src/debug/res
+com.bench.wifistealer.app-main-7 /data/data/com.termux/files/home/wifistealer2/wifistealer/app/src/main/res

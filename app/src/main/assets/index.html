@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<title>WiFi Scanner</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0d0d0d;color:#e0e0e0;font-family:'Courier New',monospace;padding:16px;min-height:100vh}
+  h1{color:#00ff88;font-size:1.3rem;margin-bottom:4px;letter-spacing:2px}
+  .sub{color:#555;font-size:.75rem;margin-bottom:20px}
+  #scan-btn{
+    background:#00ff88;color:#000;border:none;padding:14px 0;
+    width:100%;font-size:1rem;font-weight:bold;border-radius:6px;
+    cursor:pointer;letter-spacing:1px;margin-bottom:16px
+  }
+  #scan-btn:active{background:#00cc66}
+  #status{font-size:.8rem;color:#888;margin-bottom:12px;min-height:18px}
+  .net-card{
+    background:#1a1a1a;border:1px solid #2a2a2a;border-radius:8px;
+    padding:14px;margin-bottom:10px;transition:border .2s
+  }
+  .net-card:active{border-color:#00ff88}
+  .net-name{font-size:1rem;color:#fff;font-weight:bold;margin-bottom:4px}
+  .net-bssid{font-size:.7rem;color:#555;margin-bottom:6px;letter-spacing:1px}
+  .net-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+  .signal{font-size:.8rem;color:#aaa}
+  .signal-bar{display:inline-block;width:10px;height:12px;background:#333;margin-right:2px;vertical-align:middle;border-radius:1px}
+  .signal-bar.on{background:#00ff88}
+  .senha-row{margin-top:10px;padding-top:10px;border-top:1px solid #2a2a2a;display:none}
+  .senha-label{font-size:.7rem;color:#888;margin-bottom:4px}
+  .senha-valor{
+    background:#0d0d0d;border:1px solid #00ff88;border-radius:4px;
+    padding:8px 10px;font-size:.95rem;color:#00ff88;letter-spacing:2px;
+    word-break:break-all;cursor:pointer;position:relative
+  }
+  .senha-valor::after{content:'📋';position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:.9rem}
+  .root-warn{
+    background:#1a0a0a;border:1px solid #ff4444;border-radius:6px;
+    padding:12px;margin-bottom:14px;font-size:.8rem;color:#ff8888;display:none
+  }
+  .encontradas{color:#00ff88;font-weight:bold}
+  .sem-senha{font-size:.75rem;color:#444;margin-top:8px;font-style:italic}
+  .security-badge{
+    font-size:.65rem;padding:3px 7px;border-radius:4px;font-weight:bold;
+    background:#222;color:#888;border:1px solid #333
+  }
+  .security-badge.open{color:#ff8844;border-color:#ff8844}
+  .security-badge.wpa{color:#4488ff;border-color:#4488ff}
+  #empty{text-align:center;color:#444;padding:40px 0;display:none}
+  .toast{
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+    background:#00ff88;color:#000;padding:10px 20px;border-radius:20px;
+    font-weight:bold;font-size:.85rem;opacity:0;transition:opacity .3s;
+    pointer-events:none;z-index:999
+  }
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<h1>📡 WiFi SCANNER</h1>
+<p class="sub">redes detectadas + senhas salvas no dispositivo</p>
+
+<div class="root-warn" id="root-warn">
+  ⚠️ <strong>Aviso:</strong> Leitura de senhas requer ROOT.
+  Redes salvas sem root ficam como <em>[necessita root]</em>.
+</div>
+
+<button id="scan-btn" onclick="iniciarScan()">🔍 ESCANEAR REDES</button>
+<div id="status"></div>
+<div id="lista"></div>
+<div id="empty">📭 Nenhuma rede encontrada. Tente novamente.</div>
+<div class="toast" id="toast">Copiado!</div>
+
+<script>
+const Android = window.AndroidBridge || null;
+
+function iniciarScan() {
+  const btn = document.getElementById('scan-btn');
+  const status = document.getElementById('status');
+  const lista = document.getElementById('lista');
+  const empty = document.getElementById('empty');
+
+  btn.disabled = true;
+  btn.textContent = '⏳ Escaneando...';
+  status.textContent = 'Solicitando permissões e escaneando...';
+  lista.innerHTML = '';
+  empty.style.display = 'none';
+
+  setTimeout(() => {
+    let redes = [];
+
+    if (Android) {
+      try {
+        const json = Android.getRedesWifi();
+        redes = JSON.parse(json);
+      } catch(e) {
+        status.textContent = 'Erro ao ler redes: ' + e.message;
+        btn.disabled = false;
+        btn.textContent = '🔍 ESCANEAR REDES';
+        return;
+      }
+    } else {
+      // modo demo no browser
+      redes = dadosDemo();
+    }
+
+    renderRedes(redes);
+    btn.disabled = false;
+    btn.textContent = '🔄 ATUALIZAR';
+    if (redes.length === 0) {
+      empty.style.display = 'block';
+      status.textContent = '';
+    }
+  }, Android ? 100 : 1200);
+}
+
+function renderRedes(redes) {
+  const lista = document.getElementById('lista');
+  const status = document.getElementById('status');
+  const temSenha = redes.filter(r => r.senha && r.senha !== '__root__').length;
+
+  status.innerHTML = `Encontradas: <span class="encontradas">${redes.length}</span> redes | Com senha salva: <span class="encontradas">${temSenha}</span>`;
+
+  if (redes.length > 0 && !Android) {
+    document.getElementById('root-warn').style.display = 'block';
+  }
+
+  redes.forEach((r, i) => {
+    const bars = sinalParaBars(r.nivel);
+    const secClass = r.security === 'Aberta' ? 'open' : 'wpa';
+    const temSenhaSalva = r.senha && r.senha !== '__root__';
+    const precisaRoot = r.senha === '__root__';
+
+    const card = document.createElement('div');
+    card.className = 'net-card';
+    card.innerHTML = `
+      <div class="net-name">📶 ${escH(r.ssid || '(oculta)')}</div>
+      <div class="net-bssid">${escH(r.bssid)}</div>
+      <div class="net-row">
+        <span class="signal">${bars} ${r.nivel} dBm</span>
+        <span class="security-badge ${secClass}">${escH(r.security)}</span>
+      </div>
+      ${temSenhaSalva ? `
+        <div class="senha-row" id="sr-${i}" style="display:block">
+          <div class="senha-label">🔑 SENHA SALVA</div>
+          <div class="senha-valor" onclick="copiar('${escAttr(r.senha)}', this)">${escH(r.senha)}</div>
+        </div>` : ''}
+      ${precisaRoot ? `<p class="sem-senha">🔒 senha salva — necessita root para ler</p>` : ''}
+      ${!temSenhaSalva && !precisaRoot ? `<p class="sem-senha">rede nova ou não salva neste dispositivo</p>` : ''}
+    `;
+    lista.appendChild(card);
+  });
+}
+
+function sinalParaBars(dBm) {
+  const pct = Math.max(0, Math.min(100, (dBm + 100) * 2));
+  const filled = Math.round(pct / 20);
+  let bars = '';
+  for (let i = 0; i < 5; i++) {
+    bars += `<span class="signal-bar ${i < filled ? 'on' : ''}"></span>`;
+  }
+  return bars;
+}
+
+function copiar(texto, el) {
+  navigator.clipboard.writeText(texto).catch(() => {
+    if (Android) Android.copiarTexto(texto);
+  });
+  mostrarToast();
+}
+
+function mostrarToast() {
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+function escH(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(s) {
+  return String(s).replace(/'/g,"\\'");
+}
+
+function dadosDemo() {
+  return [
+    {ssid:'MinhaRede_Casa',   bssid:'AA:BB:CC:DD:EE:FF', nivel:-45, security:'WPA2', senha:'minhaSenha123'},
+    {ssid:'NET_Vizinho',      bssid:'11:22:33:44:55:66', nivel:-67, security:'WPA2', senha:'__root__'},
+    {ssid:'iPhone de João',   bssid:'AA:11:BB:22:CC:33', nivel:-72, security:'WPA2', senha:null},
+    {ssid:'HotSpot_Livre',    bssid:'FF:EE:DD:CC:BB:AA', nivel:-58, security:'Aberta', senha:null},
+    {ssid:'TIM_FIBRA_2G',     bssid:'00:11:22:33:44:55', nivel:-81, security:'WPA3', senha:'__root__'},
+  ];
+}
+</script>
+</body>
+</html>
