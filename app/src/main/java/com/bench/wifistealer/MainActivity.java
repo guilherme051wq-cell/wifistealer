@@ -18,6 +18,8 @@ public class MainActivity extends Activity {
             ws.setJavaScriptEnabled(true);
             ws.setDomStorageEnabled(true);
             ws.setAllowFileAccess(true);
+            ws.setAllowContentAccess(true);
+            ws.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
             webView.setWebViewClient(new WebViewClient());
             webView.addJavascriptInterface(new WifiBridge(this), "AndroidBridge");
             webView.loadUrl("file:///android_asset/index.html");
