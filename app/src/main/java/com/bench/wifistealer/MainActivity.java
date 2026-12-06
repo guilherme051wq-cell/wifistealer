@@ -19,6 +19,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -87,19 +89,95 @@ public class MainActivity extends Activity {
         try {
             WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
             if (wm == null) { statusView.setText("WiFi indisponivel"); return; }
-            Map<String, String> salvas = getSalvas(wm);
+
+            // lê senhas via root
+            Map<String, String> salvas = getSalvasRoot();
+            if (salvas.isEmpty()) salvas = getSalvasApi(wm);
+
             List<ScanResult> results = wm.getScanResults();
             if (results == null || results.isEmpty()) {
                 statusView.setText("Nenhuma rede. Ligue WiFi e localizacao.");
                 return;
             }
-            statusView.setText("Encontradas: " + results.size() + " redes");
+            int comSenha = 0;
+            for (Map.Entry<String, String> e : salvas.entrySet()) {
+                if (e.getValue() != null && !e.getValue().equals("__root__")) comSenha++;
+            }
+            statusView.setText("Encontradas: " + results.size() + " redes | Senhas: " + comSenha);
             for (ScanResult sr : results) {
                 adicionarCard(sr.SSID, sr.BSSID, sr.level, sr.capabilities, salvas.get(sr.SSID.toLowerCase()));
             }
         } catch (Exception e) {
             statusView.setText("Erro: " + e.getMessage());
         }
+    }
+
+    private Map<String, String> getSalvasRoot() {
+        Map<String, String> map = new HashMap<>();
+        String[] caminhos = {
+            "/data/misc/wifi/WifiConfigStore.xml",
+            "/data/wifi/WifiConfigStore.xml",
+            "/data/misc/apexdata/com.android.wifi/WifiConfigStore.xml"
+        };
+        for (String caminho : caminhos) {
+            try {
+                Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", "cat " + caminho});
+                BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line).append("\n");
+                br.close();
+                p.waitFor();
+                String xml = sb.toString();
+                if (!xml.isEmpty()) {
+                    parseXml(xml, map);
+                    if (!map.isEmpty()) break;
+                }
+            } catch (Exception ignored) {}
+        }
+        return map;
+    }
+
+    private void parseXml(String xml, Map<String, String> map) {
+        String[] blocos = xml.split("</NetworkList>|</WifiConfiguration>");
+        for (String bloco : blocos) {
+            String ssid  = extrairValor(bloco, "SSID");
+            String senha = extrairValor(bloco, "PreSharedKey");
+            if (ssid != null && !ssid.isEmpty()) {
+                map.put(strip(ssid).toLowerCase(), senha != null ? strip(senha) : null);
+            }
+        }
+    }
+
+    private String extrairValor(String bloco, String campo) {
+        String tag = "name=\"" + campo + "\">";
+        int idx = bloco.indexOf(tag);
+        if (idx < 0) return null;
+        int start = idx + tag.length();
+        int end = bloco.indexOf("</", start);
+        if (end < 0) return null;
+        return bloco.substring(start, end).trim();
+    }
+
+    @SuppressLint("MissingPermission")
+    private Map<String, String> getSalvasApi(WifiManager wm) {
+        Map<String, String> map = new HashMap<>();
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                List<WifiConfiguration> configs = wm.getConfiguredNetworks();
+                if (configs != null) {
+                    for (WifiConfiguration cfg : configs) {
+                        String ssid = strip(cfg.SSID);
+                        if (cfg.preSharedKey != null && !cfg.preSharedKey.equals("*")) {
+                            map.put(ssid.toLowerCase(), strip(cfg.preSharedKey));
+                        } else if (cfg.preSharedKey != null) {
+                            map.put(ssid.toLowerCase(), "__root__");
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return map;
     }
 
     private void adicionarCard(String ssid, String bssid, int nivel, String cap, String senha) {
@@ -113,7 +191,7 @@ public class MainActivity extends Activity {
         card.setLayoutParams(lp);
 
         TextView nome = new TextView(this);
-        nome.setText((ssid.isEmpty() ? "(oculta)" : ssid));
+        nome.setText(ssid.isEmpty() ? "(oculta)" : ssid);
         nome.setTextColor(Color.WHITE);
         nome.setTextSize(16);
         card.addView(nome);
@@ -145,27 +223,6 @@ public class MainActivity extends Activity {
         }
 
         listaLayout.addView(card);
-    }
-
-    @SuppressLint("MissingPermission")
-    private Map<String, String> getSalvas(WifiManager wm) {
-        Map<String, String> map = new HashMap<>();
-        try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                List<WifiConfiguration> configs = wm.getConfiguredNetworks();
-                if (configs != null) {
-                    for (WifiConfiguration cfg : configs) {
-                        String ssid = strip(cfg.SSID);
-                        if (cfg.preSharedKey != null && !cfg.preSharedKey.equals("*")) {
-                            map.put(ssid.toLowerCase(), strip(cfg.preSharedKey));
-                        } else if (cfg.preSharedKey != null) {
-                            map.put(ssid.toLowerCase(), "__root__");
-                        }
-                    }
-                }
-            }
-        } catch (Exception ignored) {}
-        return map;
     }
 
     private String strip(String s) {
